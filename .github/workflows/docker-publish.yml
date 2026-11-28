@@ -17,6 +17,9 @@ on:
 env:
   REGISTRY: ghcr.io
 
+permissions:
+  contents: read
+
 jobs:
   release-info:
     if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
