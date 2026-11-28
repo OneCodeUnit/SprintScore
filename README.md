@@ -90,8 +90,8 @@ HTTPS образ не терминирует: чтобы открыть серв
   без настроенного binfmt он не стартует. В этом случае соберите образ из исходников.
 ## Запуск из исходников
 
-Для сборки подойдёт текущий стабильный [.NET SDK](https://dotnet.microsoft.com/download).
-Для запуска приложения и тестов нужен ASP.NET Core Runtime 10.0.
+Для сборки нужен [.NET SDK](https://dotnet.microsoft.com/download) версии 11.0 или новее.
+Для запуска приложения и тестов нужен ASP.NET Core Runtime 11.0.
 
 ```bash
 dotnet run --project src/SprintScore
@@ -124,7 +124,7 @@ node --test voting.test.cjs
 
 ## Стек
 
-- ASP.NET Core 10, Razor Pages
+- ASP.NET Core 11, Razor Pages
 - SignalR — синхронизация в реальном времени
 - Состояние — in-memory, без базы данных (перезапуск приложения сбрасывает голосование)
 - Фронтенд — обычные JS и CSS, без сборки и npm
