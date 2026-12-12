@@ -171,17 +171,20 @@ test('participant and host complete a round and vote again after restart', async
     await participant.click('[data-score="1"]');
     await participant.click('#confirm');
     const voteInput = host.locator('#admin-vote');
-    const voteField = host.locator('.admin-vote__field');
+    const voteMask = host.locator('.admin-vote__mask');
     await voteInput.focus();
-    const emptyField = await voteField.screenshot();
+    assert.equal(await voteInput.inputValue(), '');
+    assert.equal(await voteMask.isHidden(), true);
     await voteInput.press('1');
     await expectText(host, '#admin-vote-status', 'Оценка сохранена');
-    const maskedField = await voteField.screenshot();
-    assert.notDeepEqual(maskedField, emptyField);
+    assert.equal(await voteMask.isVisible(), true);
+    assert.equal(await voteMask.textContent(), '•');
     await voteInput.press('0');
     await expectText(host, '#admin-vote-status', 'Оценка сохранена');
     assert.equal(await voteInput.inputValue(), '10');
-    assert.deepEqual(await voteField.screenshot(), maskedField);
+    assert.equal(await voteInput.evaluate(input => getComputedStyle(input).opacity), '0');
+    assert.equal(await voteMask.isVisible(), true);
+    assert.equal(await voteMask.textContent(), '•');
     for (const page of pages) await expectText(page, '#voted', '2');
     await host.click('#reveal');
     for (const page of pages) await expectText(page, '[data-count="10"]', '1');
@@ -202,6 +205,7 @@ test('invalid host input and the explicit clear button both exclude the previous
         } else {
             await host.click('#admin-vote-clear');
             assert.equal(await host.inputValue('#admin-vote'), '');
+            assert.equal(await host.locator('.admin-vote__mask').isHidden(), true);
         }
         await expectText(host, '#voted', '0');
         await host.click('#reveal');
