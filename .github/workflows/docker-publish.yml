@@ -29,6 +29,7 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       sha: ${{ steps.release.outputs.sha }}
+      e2e_fix: ${{ steps.release.outputs.e2e_fix }}
       stable: ${{ steps.release.outputs.stable }}
     steps:
       - id: release
@@ -44,6 +45,11 @@ jobs:
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq '.sha')
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # В 1.6 тест маски сравнивал PNG побайтово. Исправленный набор
+          # проверен на том же коде приложения. Образ по-прежнему собирается из тега.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$sha" == 8f6920e85a3280fbd73ef55d9edb976bddf945a6 ]]; then
+            echo "e2e_fix=e4aa634c4c27f340bc95936802fc88161675d6c7" >> "$GITHUB_OUTPUT"
+          fi
           echo "stable=$(jq -r '.prerelease | not' <<< "$release")" >> "$GITHUB_OUTPUT"
 
   test:
@@ -67,6 +73,13 @@ jobs:
         with:
           node-version: current
       - run: node --test tests/client/*.test.cjs
+      - name: Restore corrected browser tests for 1.6
+        if: needs.release-info.outputs.e2e_fix != ''
+        env:
+          E2E_FIX: ${{ needs.release-info.outputs.e2e_fix }}
+        run: |
+          git fetch --depth=1 --no-tags origin "$E2E_FIX"
+          git restore --source="$E2E_FIX" -- tests/e2e
       - run: npm install --prefix tests/e2e --no-package-lock
       - run: npx --no-install playwright-core install --with-deps chromium firefox webkit
         working-directory: tests/e2e
@@ -89,7 +102,13 @@ jobs:
           node-version: current
       - name: Test voting in Safari
         shell: bash
+        env:
+          E2E_FIX: ${{ needs.release-info.outputs.e2e_fix }}
         run: |
+          if [[ -n "$E2E_FIX" ]]; then
+            git fetch --depth=1 --no-tags origin "$E2E_FIX"
+            git restore --source="$E2E_FIX" -- tests/e2e
+          fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ! -f tests/e2e/safari.test.cjs ]]; then
             echo "::notice::Restoring a release without a Safari test"
             exit 0
