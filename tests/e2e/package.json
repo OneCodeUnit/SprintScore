@@ -1,6 +1,7 @@
 {
   "private": true,
   "dependencies": {
-    "playwright-core": "latest"
+    "playwright-core": "latest",
+    "selenium-webdriver": "latest"
   }
 }

@@ -112,15 +112,30 @@ node --test tests/client/*.test.cjs
 ```
 
 Сквозные тесты запускают отдельный сервер на свободном локальном порту для каждого
-сценария и проверяют страницы и рассылку SignalR в Chromium. Из корня репозитория:
+сценария. Playwright проверяет голосование, рассылку SignalR и восстановление
+соединения в Chromium, Firefox и WebKit. Запуск из корня репозитория
 
 ```bash
 dotnet build src/SprintScore -c Release
 cd tests/e2e
 npm install --no-package-lock
-npx --no-install playwright-core install chromium
+npx --no-install playwright-core install chromium firefox webkit
 node --test voting.test.cjs
 ```
+
+WebKit в Playwright использует тот же движок, что и Safari. Сам Safari проверяется
+отдельно на macOS через Selenium и SafariDriver. Сценарий проверяет отправку
+и отзыв голоса участника, оценку ведущего, показ результатов и перезапуск раунда.
+Для запуска на Mac выполните в `tests/e2e` после сборки и установки зависимостей
+
+```bash
+safaridriver --enable
+node --test safari.test.cjs
+```
+
+GitHub Actions запускает Playwright на Linux и Safari на macOS. Для публикации
+образа нужны обе проверки. При ручном восстановлении старого релиза без теста
+Safari этот сценарий пропускается.
 
 ## Стек
 

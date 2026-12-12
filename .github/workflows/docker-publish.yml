@@ -68,17 +68,44 @@ jobs:
           node-version: current
       - run: node --test tests/client/*.test.cjs
       - run: npm install --prefix tests/e2e --no-package-lock
-      - run: npx --no-install playwright-core install --with-deps chromium
+      - run: npx --no-install playwright-core install --with-deps chromium firefox webkit
         working-directory: tests/e2e
       - run: node --test tests/e2e/voting.test.cjs
 
+  safari:
+    needs: release-info
+    if: ${{ !cancelled() && (needs.release-info.result == 'success' || needs.release-info.result == 'skipped') }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-info.outputs.sha || github.sha }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: current
+      - name: Test voting in Safari
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ! -f tests/e2e/safari.test.cjs ]]; then
+            echo "::notice::Restoring a release without a Safari test"
+            exit 0
+          fi
+          dotnet build src/SprintScore -c Release
+          npm install --prefix tests/e2e --no-package-lock
+          sudo safaridriver --enable
+          node --test tests/e2e/safari.test.cjs
+
   publish:
-    needs: [test, release-info]
+    needs: [test, safari, release-info]
     # Сериализуем продвижение latest между разными релизами.
     concurrency:
       group: image-publish-releases
       cancel-in-progress: false
-    if: ${{ !cancelled() && needs.test.result == 'success' && needs.release-info.result == 'success' }}
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.safari.result == 'success' && needs.release-info.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
