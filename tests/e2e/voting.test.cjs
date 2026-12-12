@@ -170,8 +170,21 @@ test('participant and host complete a round and vote again after restart', async
     }
     await participant.click('[data-score="1"]');
     await participant.click('#confirm');
-    await host.fill('#admin-vote', '10');
+    const voteInput = host.locator('#admin-vote');
+    const voteField = host.locator('.admin-vote__field');
+    await voteInput.focus();
+    const emptyField = await voteField.screenshot();
+    await voteInput.press('1');
+    await expectText(host, '#admin-vote-status', 'Оценка сохранена');
+    const maskedField = await voteField.screenshot();
+    assert.notDeepEqual(maskedField, emptyField);
+    await voteInput.press('0');
+    await expectText(host, '#admin-vote-status', 'Оценка сохранена');
+    assert.equal(await voteInput.inputValue(), '10');
+    assert.deepEqual(await voteField.screenshot(), maskedField);
     for (const page of pages) await expectText(page, '#voted', '2');
+    await host.click('#reveal');
+    for (const page of pages) await expectText(page, '[data-count="10"]', '1');
 });
 
 test('invalid host input and the explicit clear button both exclude the previous vote', async t => {
