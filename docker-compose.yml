@@ -1,6 +1,7 @@
 services:
   sprintscore:
     image: ghcr.io/onecodeunit/sprintscore:latest
+    platform: linux/amd64
     build: .
     container_name: sprintscore
     restart: unless-stopped

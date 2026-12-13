@@ -6,11 +6,22 @@ WORKDIR /src
 
 # Сначала только файл проекта: слой с restore переживает правки кода.
 COPY src/SprintScore/SprintScore.csproj src/SprintScore/
-RUN dotnet restore src/SprintScore/SprintScore.csproj
+# В CI ключ слоя меняется при изменении разрешённых версий пакетов.
+ARG NUGET_PACKAGES_HASH
+RUN dotnet restore src/SprintScore/SprintScore.csproj \
+        -r linux-x64 \
+        -p:Configuration=Release \
+        -p:SelfContained=false \
+        -p:ContinuousIntegrationBuild=true \
+        -p:UseAppHost=false
 
 COPY . .
 RUN dotnet publish src/SprintScore/SprintScore.csproj \
         --configuration Release \
+        -r linux-x64 \
+        --self-contained false \
+        -p:ContinuousIntegrationBuild=true \
+        -p:UseAppHost=false \
         --no-restore \
         --output /app/publish
 

@@ -3,6 +3,7 @@
 services:
   sprintscore:
     image: ${SPRINTSCORE_IMAGE}
+    platform: linux/amd64
     container_name: sprintscore
     restart: unless-stopped
     networks:

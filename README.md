@@ -27,11 +27,14 @@
 
 Готовые образы публикуются только при публикации GitHub Release. Образ получает
 тег релиза (например `1.0`) и `sha-*`. Тег `latest` указывает на последний
-стабильный релиз; предварительные релизы его не обновляют.
+стабильный релиз. Предварительные релизы его не обновляют. Перед отправкой в GHCR
+CI запускает собранный образ без root и проверяет `/healthz` через временный порт
+на `127.0.0.1`. При сбое CI выводит логи контейнера и удаляет его.
 
 Чтобы восстановить образ существующего релиза, откройте Actions → Build and publish
 image → Run workflow, выберите ветку `master` и укажите тег в `release_tag` (например
 `1.1`). Workflow проверит, что релиз опубликован, и соберёт код его тега.
+Для `1.4` используется ASP.NET Core 10, соответствующий целевой платформе этого релиза.
 
 Создайте файл `docker-compose.yml`:
 
@@ -39,6 +42,7 @@ image → Run workflow, выберите ветку `master` и укажите �
 services:
   sprintscore:
     image: ghcr.io/onecodeunit/sprintscore:latest
+    platform: linux/amd64
     container_name: sprintscore
     restart: unless-stopped
     ports:
@@ -71,6 +75,14 @@ docker compose up -d --build
 сохраните образец как `.env` и задайте имя сети Caddy. Если вы уже запускаете сервис
 из клона репозитория за Caddy, используйте этот серверный compose вместо корневого.
 
+Оба файла Compose используют `linux/amd64`. Docker собирает приложение с помощью
+`mcr.microsoft.com/dotnet/sdk:latest` и публикует его для `linux-x64` как зависимое
+от среды выполнения приложение без отдельного исполняемого файла. Финальный образ
+использует `mcr.microsoft.com/dotnet/aspnet:11.0`. При обычной сборке Docker
+переиспользует отдельный слой `dotnet restore`. CI сохраняет кэш слоёв в GitHub
+Actions и обновляет слой `restore` при изменении хеша разрешённых версий пакетов
+веб-проекта из `obj/project.assets.json`.
+
 Теги всех сборок видны на странице пакета:
 [Packages → sprintscore](https://github.com/OneCodeUnit/SprintScore/pkgs/container/sprintscore).
 
@@ -86,8 +98,8 @@ HTTPS образ не терминирует: чтобы открыть серв
 - Здоровье — `GET /healthz`. В образе настроен `HEALTHCHECK`, поэтому `docker compose ps`
   показывает реальное состояние приложения, а не только то, что процесс запущен.
 - Образ собран под `linux/amd64`. На Apple Silicon и других ARM-машинах Docker запустит
-  его через эмуляцию — работать будет, но медленнее и с предупреждением; на ARM-сервере
-  без настроенного binfmt он не стартует. В этом случае соберите образ из исходников.
+  его через эмуляцию. На ARM-сервере для этого нужна поддержка эмуляции x86-64.
+
 ## Запуск из исходников
 
 Для сборки нужен [.NET SDK](https://dotnet.microsoft.com/download) версии 11.0 или новее.
@@ -99,11 +111,17 @@ dotnet run --project src/SprintScore
 
 Приложение поднимется на `http://localhost:5218` (профиль `http` из `Properties/launchSettings.json`).
 
-Тесты:
+Release-сборка и тесты работают в том числе в Windows:
 
 ```bash
-dotnet test
+dotnet build --configuration Release
+dotnet test --configuration Release --no-build
+dotnet list tests/SprintScore.Tests/SprintScore.Tests.csproj package --no-restore
 ```
+
+Зависимости тестов используют плавающие версии в пределах совместимой основной
+версии. NuGet выбирает стабильные версии и использует локальный кэш. Последняя
+команда показывает версии, разрешённые при сборке.
 
 Клиентские регрессионные тесты (нужен Node.js):
 
@@ -134,8 +152,8 @@ node --test safari.test.cjs
 ```
 
 GitHub Actions запускает Playwright на Linux и Safari на macOS. Для публикации
-образа нужны обе проверки. При ручном восстановлении старого релиза без теста
-Safari этот сценарий пропускается.
+образа нужны обе проверки. При ручном восстановлении старого релиза CI пропускает
+проверки Node.js, Playwright или Safari, если их тестов ещё нет в теге релиза.
 
 ## Стек
 
