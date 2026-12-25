@@ -105,6 +105,18 @@ HTTPS образ не терминирует: чтобы открыть серв
 Для сборки нужен [.NET SDK](https://dotnet.microsoft.com/download) версии 11.0 или новее.
 Для запуска приложения и тестов нужен ASP.NET Core Runtime 11.0.
 
+### Visual Studio Code
+
+1. Откройте в VS Code корневую папку репозитория с файлом `SprintScore.slnx`.
+2. Установите рекомендуемое расширение [C# от Microsoft](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp).
+3. В разделе «Запуск и отладка» выберите **SprintScore (HTTP)** и нажмите **F5** для запуска с отладкой или **Ctrl+F5** для запуска без неё.
+
+VS Code соберёт проект в режиме Debug и откроет страницу участника на [localhost:5218](http://localhost:5218).
+Для проверки обеих ролей откройте [страницу ведущего](http://localhost:5218/админ) в приватном окне.
+Чтобы остановить приложение, нажмите **Shift+F5**.
+
+### Терминал
+
 ```bash
 dotnet run --project src/SprintScore
 ```

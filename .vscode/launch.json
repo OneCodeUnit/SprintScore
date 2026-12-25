@@ -1,0 +1,19 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "SprintScore (HTTP)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "SprintScore: build",
+            "program": "${workspaceFolder}/src/SprintScore/bin/Debug/net11.0/SprintScore.dll",
+            "cwd": "${workspaceFolder}/src/SprintScore",
+            "launchSettingsProfile": "http",
+            "console": "internalConsole",
+            "serverReadyAction": {
+                "action": "openExternally",
+                "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+            }
+        }
+    ]
+}
