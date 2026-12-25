@@ -166,7 +166,7 @@ public class VotingSessionTests
         Assert.Equal((1, 0, 1), (state.OnlineCount, state.VotedCount, state.TotalCount));
         if (!disconnectFirst) session.Disconnect("participant-tab");
         _time.Advance(TimeSpan.FromMinutes(1));
-        session.SweepDepartures(TimeSpan.FromSeconds(20));
+        session.SweepDepartures();
         state = session.Snapshot();
         Assert.Equal((1, 0, 1), (state.OnlineCount, state.VotedCount, state.TotalCount));
     }
@@ -308,6 +308,26 @@ public class VotingSessionTests
         Assert.True(session.Vote(alice, 4));
     }
 
+    [Theory]
+    [InlineData(19, true)]
+    [InlineData(20, false)]
+    [InlineData(21, false)]
+    public void Expiry_DoesNotRequireTimerTick(int seconds, bool retained)
+    {
+        var returning = NewSession();
+        var closing = NewSession();
+        foreach (var session in new[] { returning, closing })
+        {
+            session.Vote(Join(session, "alice"), 9);
+            session.Disconnect("alice-conn");
+        }
+        _time.Advance(TimeSpan.FromSeconds(seconds));
+
+        Assert.Equal(retained ? (int?)9 : null, returning.Connect("alice", "new", false).MyVote);
+        closing.Apply("Reveal", 1, "host", 5);
+        Assert.Equal(retained ? 7d : 5d, closing.Snapshot().Average);
+    }
+
     [Fact]
     public void Departure_IsIgnoredUntilGraceExpires()
     {
@@ -318,7 +338,7 @@ public class VotingSessionTests
 
         // Голос сохраняется на время отсрочки, но участник уже не онлайн.
         _time.Advance(TimeSpan.FromSeconds(10));
-        Assert.False(session.SweepDepartures(TimeSpan.FromSeconds(20)));
+        Assert.False(session.SweepDepartures());
 
         var state = session.Snapshot();
         Assert.Equal(0, state.OnlineCount);
@@ -336,7 +356,7 @@ public class VotingSessionTests
         session.Disconnect("alice-conn");
 
         _time.Advance(TimeSpan.FromSeconds(21));
-        Assert.True(session.SweepDepartures(TimeSpan.FromSeconds(20)));
+        Assert.True(session.SweepDepartures());
 
         var state = session.Snapshot();
         Assert.Equal(1, state.OnlineCount);
@@ -355,7 +375,7 @@ public class VotingSessionTests
         session.Connect(alice, "alice-conn-2", isAdmin: false);
         _time.Advance(TimeSpan.FromSeconds(30));
 
-        Assert.False(session.SweepDepartures(TimeSpan.FromSeconds(20)));
+        Assert.False(session.SweepDepartures());
         Assert.Equal(1, session.Snapshot().VotedCount);
     }
 
@@ -369,7 +389,7 @@ public class VotingSessionTests
         session.Disconnect("alice-conn");
 
         _time.Advance(TimeSpan.FromMinutes(5));
-        Assert.True(session.SweepDepartures(TimeSpan.FromSeconds(20)));
+        Assert.True(session.SweepDepartures());
 
         var state = session.Snapshot();
         Assert.Equal(0, state.OnlineCount);
@@ -392,7 +412,7 @@ public class VotingSessionTests
         Assert.Equal((1, 0, 1), (immediately.OnlineCount, immediately.VotedCount, immediately.TotalCount));
         if (!revealFirst) session.Reveal();
         _time.Advance(TimeSpan.FromSeconds(25));
-        Assert.True(session.SweepDepartures(TimeSpan.FromSeconds(20)));
+        Assert.True(session.SweepDepartures());
         Assert.Equal(1, session.Snapshot().TotalCount);
         Assert.Equal(0, session.Snapshot().VotedCount);
     }
@@ -406,7 +426,7 @@ public class VotingSessionTests
         session.Restart();
         Assert.Equal(0, session.Snapshot().OnlineCount);
         _time.Advance(TimeSpan.FromSeconds(25));
-        Assert.True(session.SweepDepartures(TimeSpan.FromSeconds(20)));
+        Assert.True(session.SweepDepartures());
         Assert.Equal(0, session.Snapshot().TotalCount);
     }
     [Theory]

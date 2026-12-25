@@ -9,7 +9,7 @@
         @for (var score = VotingSession.MinScore; score <= VotingSession.MaxScore; score++)
         {
             <div class="score">
-                <button type="button"
+                <button type="button" disabled
                         class="score__card score__card--@Category(score)"
                         data-score="@score"
                         aria-pressed="false"

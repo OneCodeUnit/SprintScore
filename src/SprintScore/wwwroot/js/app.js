@@ -53,7 +53,16 @@
 
     // --- Подключение -------------------------------------------------------
 
-    var url = "/hub?participantId=" + encodeURIComponent(participantId()) + (IS_ADMIN ? "&role=admin" : "");
+    render();
+    var id;
+    try {
+        id = participantId();
+    } catch (err) {
+        el.banner.textContent = "Разрешите хранение данных сайта в браузере и обновите страницу.";
+        el.banner.hidden = false;
+        return;
+    }
+    var url = "/hub?participantId=" + encodeURIComponent(id) + (IS_ADMIN ? "&role=admin" : "");
 
     var hub = new signalR.HubConnectionBuilder()
         .withUrl(url)
@@ -81,9 +90,11 @@
         render();
     });
 
-    hub.onreconnecting(function () { revision = -1; el.banner.hidden = false; });
+    hub.onreconnecting(function () { revision = -1; render(); el.banner.hidden = false; });
     hub.onreconnected(function () { el.banner.hidden = true; });
     hub.onclose(function () {
+        revision = -1;
+        render();
         el.banner.hidden = false;
         el.banner.textContent = "Соединение потеряно. Обновите страницу.";
     });
@@ -132,6 +143,17 @@
 
     /** Локальный режим страницы: что подсвечено, что нажимается, что написано в подсказке. */
     function render() {
+        if (revision < 0) {
+            el.cards.forEach(function (card) { card.disabled = true; });
+            if (IS_ADMIN) {
+                el.reveal.disabled = el.restart.disabled = el.adminVote.disabled = el.adminClear.disabled = true;
+            } else {
+                el.confirm.disabled = el.retract.disabled = true;
+            }
+            el.hint.textContent = "Ожидание данных голосования…";
+            return;
+        }
+
         var active = committed !== null ? committed : selected;
 
         el.cards.forEach(function (card) {
@@ -146,6 +168,7 @@
         el.pick.textContent = !revealed && active !== null ? ", " + active : "";
 
         if (IS_ADMIN) {
+            el.restart.disabled = false;
             el.reveal.disabled = revealed;
             el.adminVote.disabled = revealed;
             el.adminClear.disabled = revealed;
@@ -157,6 +180,7 @@
 
         el.confirm.hidden = revealed || committed !== null;
         el.confirm.disabled = selected === null;
+        el.retract.disabled = false;
         el.retract.hidden = revealed || committed === null;
 
         el.hint.textContent = revealed
@@ -258,6 +282,4 @@
         });
         el.restart.addEventListener("click", function () { enqueue("Restart"); });
     }
-
-    render();
 })();

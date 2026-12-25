@@ -5,11 +5,10 @@ namespace SprintScore.Voting;
 /// <summary>
 /// Периодически вычищает участников, которые закрыли страницу и не вернулись,
 /// и рассылает обновлённые счётчики. Перезагрузка страницы укладывается в отсрочку
-/// <see cref="Grace"/> и потому остаётся незаметной.
+/// в 20 секунд и потому остаётся незаметной.
 /// </summary>
 public sealed class PresenceSweeper : BackgroundService
 {
-    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
     private readonly VotingSession _session;
@@ -29,7 +28,7 @@ public sealed class PresenceSweeper : BackgroundService
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            if (_session.SweepDepartures(Grace))
+            if (_session.SweepDepartures())
             {
                 await VotingHub.Publish(id => _hub.Clients.Client(id), _session);
             }

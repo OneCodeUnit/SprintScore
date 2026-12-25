@@ -9,6 +9,7 @@ public sealed class VotingSession
     public const int MinScore = 1;
     public const int MaxScore = 10;
 
+    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(20);
     private readonly Lock _gate = new();
 
     /// <summary>participantId → его активные соединения (вкладки).</summary>
@@ -77,6 +78,7 @@ public sealed class VotingSession
     {
         lock (_gate)
         {
+            SweepDepartures();
             if (!_connections.TryGetValue(participantId, out var set))
             {
                 _connections[participantId] = set = new HashSet<string>();
@@ -155,6 +157,7 @@ public sealed class VotingSession
         lock (_gate)
         {
             if (_revealed) return;
+            SweepDepartures();
             _revealed = true;
 
             var result = Snapshot();
@@ -186,11 +189,11 @@ public sealed class VotingSession
     }
 
     /// <summary>
-    /// Окончательно удаляет участников, которые отсутствуют дольше <paramref name="grace"/>,
+    /// Окончательно удаляет участников, которые отсутствуют дольше срока ожидания,
     /// вместе с их голосами. После завершения голосования голоса сохраняются.
     /// </summary>
     /// <returns><c>true</c>, если кто-то был удалён.</returns>
-    public bool SweepDepartures(TimeSpan grace)
+    public bool SweepDepartures()
     {
         lock (_gate)
         {
@@ -199,7 +202,7 @@ public sealed class VotingSession
                 return false;
             }
 
-            var deadline = _time.GetUtcNow() - grace;
+            var deadline = _time.GetUtcNow() - Grace;
             var gone = _pendingDepartures.Where(x => x.Value <= deadline).Select(x => x.Key).ToList();
 
             foreach (var participantId in gone)

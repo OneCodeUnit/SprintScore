@@ -6,9 +6,9 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../src/SprintScore/wwwroot/js/app.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function client(role = 'admin') {
+function client(role = 'admin', storage) {
     const elements = {}, events = {}, requests = [];
-    let starts = 0;
+    let starts = 0, url;
     function element() {
         return { value: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {} },
             setAttribute() {}, replaceChildren() {}, appendChild() {}, focus() {},
@@ -24,22 +24,40 @@ function client(role = 'admin') {
         }
     };
     function Builder() {
-        this.withUrl = this.withAutomaticReconnect = () => this;
+        this.withUrl = value => { url = value; return this; };
+        this.withAutomaticReconnect = () => this;
         this.build = () => hub;
     }
     vm.runInNewContext(source, {
         document: { body: { dataset: { role } },
             getElementById: id => elements[id] ??= element(),
             querySelectorAll: () => [], querySelector: element, createElement: element },
-        localStorage: { getItem: () => '11111111-1111-4111-8111-111111111111', setItem() {} },
-        crypto: {}, signalR: { HubConnectionBuilder: Builder }, console: { error() {} }
+        localStorage: storage ?? { getItem: () => '11111111-1111-4111-8111-111111111111', setItem() {} },
+        crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' }, signalR: { HubConnectionBuilder: Builder }, console: { error() {} }
     });
     function update(revision, vote, round = 1) {
         events.Update({ revision, self: { myVote: vote }, state: {
             round, revealed: false, onlineCount: 2, totalCount: 2, votedCount: vote === null ? 0 : 1
         } });
     }
-    return { elements, requests, events, update, get starts() { return starts; } };
+    return { elements, requests, events, update, url, get starts() { return starts; } };
+}
+
+test('an existing participant ID is reused without writing storage', () => {
+    const id = '22222222-2222-4222-8222-222222222222';
+    const c = client('participant', { getItem: () => id });
+    assert.equal(c.url, '/hub?participantId=' + id);
+    assert.equal(c.starts, 1);
+});
+
+for (const operation of ['getItem', 'setItem']) {
+    test('storage failure blocks voting and explains recovery: ' + operation, () => {
+        const c = client('admin', { getItem: () => null, [operation]() { throw Error('blocked'); } });
+        assert.equal(c.starts, 0);
+        assert.equal(c.elements.reveal.disabled, true);
+        assert.equal(c.elements['reconnect-banner'].hidden, false);
+        assert.match(c.elements['reconnect-banner'].textContent, /Разрешите хранение/);
+    });
 }
 
 test('a delayed save reconciles a newer vote before queued reveal', async () => {

@@ -48,6 +48,41 @@ function votingTests(engine) {
         return page.evaluate(args => connection.invoke(...args), args);
     }
 
+    test('controls wait for the first snapshot on both pages', async t => {
+        const url = await startServer(t);
+        const context = await browser.newContext();
+        t.after(() => context.close());
+        const gate = Promise.withResolvers();
+        await context.route('**/hub/negotiate**', async route => {
+            await gate.promise;
+            await route.continue();
+        });
+        const voter = await context.newPage();
+        const hostContext = await browser.newContext();
+        t.after(() => hostContext.close());
+        const host = await hostContext.newPage();
+        await host.route('**/hub/negotiate**', async route => {
+            await gate.promise;
+            await route.continue();
+        });
+        try {
+            await voter.goto(url);
+            await host.goto(url + '/admin');
+            assert.ok(await voter.isDisabled('[data-score="8"]'));
+            for (const selector of ['#admin-vote', '#admin-vote-clear', '#restart', '#reveal'])
+                assert.ok(await host.isDisabled(selector));
+        } finally {
+            gate.resolve();
+        }
+        await expectText(host, '#online', '2');
+        await voter.click('[data-score="8"]');
+        await voter.click('#confirm');
+        await expectText(host, '#voted', '1');
+        await host.click('#reveal');
+        await expectText(host, '#average', '~ 8.00');
+        assert.ok(await host.isEnabled('#restart'));
+    });
+
     test('SignalR sends each voter only their own vote until reveal', async t => {
         const url = await startServer(t);
         const alice = await hubClient(t, url);
