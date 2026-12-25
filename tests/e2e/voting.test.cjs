@@ -117,7 +117,8 @@ function votingTests(engine) {
     test('participant and host complete a round and vote again after restart', async t => {
         const url = await startServer(t);
         const participant = await pageAt(t, url);
-        const host = await pageAt(t, url + '/admin');
+        const host = await pageAt(t, url + '/админ');
+        assert.equal(decodeURIComponent(new URL(host.url()).pathname), '/админ');
         const pages = [participant, host];
         for (const page of pages) await expectText(page, '#online', '2');
         await participant.click('[data-score="3"]');
