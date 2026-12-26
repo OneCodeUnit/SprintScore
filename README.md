@@ -67,12 +67,10 @@ docker compose up -d --build
 из клона репозитория за Caddy, используйте этот серверный compose вместо корневого.
 
 Оба файла Compose используют `linux/amd64`. Docker собирает приложение с помощью
-`mcr.microsoft.com/dotnet/sdk:latest` и публикует его для `linux-x64` как зависимое
+`mcr.microsoft.com/dotnet/sdk:11.0` и публикует его для `linux-x64` как зависимое
 от среды выполнения приложение без отдельного исполняемого файла. Финальный образ
 использует `mcr.microsoft.com/dotnet/aspnet:11.0`. При обычной сборке Docker
-переиспользует отдельный слой `dotnet restore`. CI сохраняет кэш слоёв в GitHub
-Actions и обновляет слой `restore` при изменении хеша разрешённых версий пакетов
-веб-проекта из `obj/project.assets.json`.
+переиспользует отдельный слой `dotnet restore`. В CI Docker получает готовую публикацию приложения без повторного восстановления NuGet.
 
 Теги всех сборок видны на странице пакета:
 [Packages → sprintscore](https://github.com/OneCodeUnit/SprintScore/pkgs/container/sprintscore).

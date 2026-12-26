@@ -2,7 +2,7 @@
 mkdir -p TestResults
 container=$(docker run -d -p 127.0.0.1::8080 application:ci)
 cleanup() {
-  if (( $? != 0 )); then docker logs "$container" > TestResults/container.log 2>&1 || true; fi
+  if (( $? != 0 )); then docker logs "$container" > "$GITHUB_WORKSPACE/TestResults/container.log" 2>&1 || true; fi
   docker rm -f "$container" >/dev/null
 }
 trap cleanup EXIT
