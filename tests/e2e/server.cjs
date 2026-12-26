@@ -12,6 +12,21 @@ function getServerAssembly() {
 
 // Each test owns its in-memory round and a port assigned by Kestrel.
 async function startServer(t) {
+    if (process.env.SPRINTSCORE_IMAGE) {
+        // Each voting scenario needs its own in-memory state.
+        const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim();
+        const id = docker('run', '-d', '-p', '127.0.0.1::8080', process.env.SPRINTSCORE_IMAGE);
+        t.after(() => docker('rm', '-f', id));
+        const url = 'http://' + docker('port', id, '8080/tcp');
+        const deadline = Date.now() + 20000;
+        while (Date.now() < deadline) {
+            try {
+                if ((await fetch(url + '/healthz', { signal: AbortSignal.timeout(1500) })).ok) return url;
+            } catch { /* Kestrel is starting. */ }
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        throw new Error('Container did not become ready');
+    }
     serverAssembly ??= getServerAssembly();
     const server = spawn('dotnet', [serverAssembly, '--urls', 'http://127.0.0.1:0'],
         { cwd: projectDirectory, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
