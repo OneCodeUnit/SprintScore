@@ -8,7 +8,7 @@ cleanup() {
 trap cleanup EXIT
 test "$(docker exec "$container" id -u)" -ne 0
 export BASE_URL="http://$(docker port "$container" 8080/tcp)"
-curl -fsS --retry 15 --retry-delay 2 --retry-connrefused --max-time 5 "$BASE_URL/healthz" >/dev/null
+curl -fsS --retry 15 --retry-delay 2 --retry-all-errors --max-time 5 "$BASE_URL/healthz" >/dev/null
 cd tests/e2e
 npm install --no-package-lock --prefer-online
 npx --no-install playwright-core install --with-deps --only-shell chromium firefox webkit
